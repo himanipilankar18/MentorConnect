@@ -369,7 +369,7 @@ This consolidated document combines the intent of:
 - `docs/architecture.md`
 - `docs/features.md`
 - `docs/tasks.md`
-- `PROJECT_REPORT_INFORMATION.md`
+- `misc/PROJECT_REPORT_INFORMATION.md`
 
 Primary implementation files:
 
