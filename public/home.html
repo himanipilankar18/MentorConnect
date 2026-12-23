@@ -4812,7 +4812,10 @@
                 });
 
                 if (!chatGroups.length) {
-                    list.innerHTML = '<div style="text-align:center;padding:12px;">You are not in any groups yet. Create one or join with a code.</div>';
+                    const emptyText = chatMode === 'personal'
+                        ? 'You do not have any accepted mentorship chats yet.'
+                        : 'You are not in any groups yet. Create one or join with a code.';
+                    list.innerHTML = `<div style="text-align:center;padding:12px;">${emptyText}</div>`;
                     return;
                 }
 
@@ -5145,7 +5148,8 @@
                     ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(title)}" style="width:100%;height:100%;object-fit:cover;" />`
                     : initials;
 
-                const callActionHtml = isMentorshipChatGroup(group)
+                const isExternal = String(currentUser?.userType || '').toUpperCase() === 'EXTERNAL';
+                const callActionHtml = isMentorshipChatGroup(group) && !isExternal
                     ? `<button id="chat-call-btn" type="button" class="chat-call-btn">Call</button>`
                     : '';
 
@@ -9861,8 +9865,11 @@
                 };
 
                 setVisible('feed-btn', true);
-                setVisible('messages-btn', !isExternal);
+                setVisible('messages-btn', true);
                 setVisible('achievements-btn', !isExternal);
+                const groupChatTab = document.querySelector('[data-chat-tab="groups"]');
+                if (groupChatTab) groupChatTab.style.display = isExternal ? 'none' : '';
+                if (isExternal) chatMode = 'personal';
                 const externalBadge = document.getElementById('profile-external-badge');
                 if (externalBadge) externalBadge.style.display = isExternal ? 'inline-flex' : 'none';
                 const profileComposer = document.getElementById('profile-share-box');

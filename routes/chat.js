@@ -8,16 +8,6 @@ const { apiLimiter } = require('../middleware/security');
 
 const router = express.Router();
 
-router.use(verifyToken, (req, res, next) => {
-  if (String(req.user.userType || '').toUpperCase() === 'EXTERNAL') {
-    return res.status(403).json({
-      success: false,
-      message: 'External users cannot access group or mentorship chat',
-    });
-  }
-  return next();
-});
-
 function getGroupName(group) {
   return typeof group?.name === 'string' ? group.name : '';
 }
@@ -42,10 +32,20 @@ async function findAcceptedMentorshipForGroup(groupId, userId) {
 
 // Helper: ensure group exists, user is a member, and private mentorship chats
 // are only accessible through an accepted mentorship relationship.
-async function ensureChatAccess(groupId, userId) {
+async function ensureChatAccess(groupId, userId, userType) {
   const group = await Group.findById(groupId);
   if (!group || !group.isActive) {
     return { error: { status: 404, message: 'Group not found' } };
+  }
+
+  const isExternal = String(userType || '').toUpperCase() === 'EXTERNAL';
+  if (isExternal && !isPrivateMentorshipGroup(group)) {
+    return {
+      error: {
+        status: 403,
+        message: 'External users can only access accepted private mentorship chats',
+      },
+    };
   }
 
   const isMember = group.members.some((m) => String(m.userId) === String(userId));
@@ -68,7 +68,7 @@ async function ensureChatAccess(groupId, userId) {
   return { group };
 }
 
-async function ensureGroupMemberAccess(groupId, userId) {
+async function ensureGroupMemberAccess(groupId, userId, userType) {
   const group = await Group.findById(groupId);
   if (!group || !group.isActive) {
     return { error: { status: 404, message: 'Group not found' } };
@@ -79,17 +79,38 @@ async function ensureGroupMemberAccess(groupId, userId) {
     return { error: { status: 403, message: 'You are not a member of this group' } };
   }
 
+  if (String(userType || '').toUpperCase() === 'EXTERNAL') {
+    if (!isPrivateMentorshipGroup(group)) {
+      return {
+        error: {
+          status: 403,
+          message: 'External users can only access accepted private mentorship chats',
+        },
+      };
+    }
+
+    const mentorship = await findAcceptedMentorshipForGroup(groupId, userId);
+    if (!mentorship) {
+      return {
+        error: {
+          status: 403,
+          message: 'Private chat is only available for accepted mentorships',
+        },
+      };
+    }
+  }
+
   return { group };
 }
 
 // @route   GET /api/chat/group/:id/messages
 // @desc    Get recent chat messages for a group (separate from communities)
-// @access  Private (any authenticated user)
+// @access  Private (members; External users only in accepted mentorship chats)
 router.get('/group/:id/messages', verifyToken, apiLimiter, async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
 
-    const { error } = await ensureChatAccess(req.params.id, req.user._id);
+    const { error } = await ensureChatAccess(req.params.id, req.user._id, req.user.userType);
     if (error) {
       return res.status(error.status).json({ success: false, message: error.message });
     }
@@ -119,7 +140,7 @@ router.get('/group/:id/messages', verifyToken, apiLimiter, async (req, res) => {
 
 // @route   POST /api/chat/group/:id/messages
 // @desc    Send a chat message in a group (separate from communities)
-// @access  Private (any authenticated user)
+// @access  Private (members; External users only in accepted mentorship chats)
 router.post('/group/:id/messages', verifyToken, apiLimiter, async (req, res) => {
   try {
     const io = req.app.get('io');
@@ -132,7 +153,7 @@ router.post('/group/:id/messages', verifyToken, apiLimiter, async (req, res) => 
       });
     }
 
-    const { error } = await ensureChatAccess(req.params.id, req.user._id);
+    const { error } = await ensureChatAccess(req.params.id, req.user._id, req.user.userType);
     if (error) {
       return res.status(error.status).json({ success: false, message: error.message });
     }
@@ -185,7 +206,7 @@ router.post('/group/:id/messages', verifyToken, apiLimiter, async (req, res) => 
 
 async function deleteGroupMessages(req, res) {
   try {
-    const { error } = await ensureGroupMemberAccess(req.params.id, req.user._id);
+    const { error } = await ensureGroupMemberAccess(req.params.id, req.user._id, req.user.userType);
     if (error) {
       return res.status(error.status).json({ success: false, message: error.message });
     }

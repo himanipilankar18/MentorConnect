@@ -2,7 +2,7 @@
 
 Purpose: Describe the problem MentorConnect solves, its audience, product approach, and current feature scope.
 
-Last updated: 2026-09-23
+Last updated: 2026-12-23
 
 ## Product Snapshot
 
@@ -98,7 +98,8 @@ The product combines identity, structured academic context, social interaction, 
 
 | Feature | Status |
 |---|---|
-| External dashboard navigation with Feed/Media/Communities and without Messages/Achievements | `✅ Live` |
+| External dashboard navigation with Feed/Media/Communities, mentorship-only Messages, and without Achievements | `✅ Live` |
+| External private mentorship chat after an internal mentor accepts a request | `✅ Live` |
 | External profile guidance badges and community post scope | `✅ Live` |
 | External mentor recommendations from current-year opted-in mentors | `✅ Live` |
 | External mentorship request cap and consent enforcement | `✅ Live` |
@@ -109,7 +110,7 @@ The product combines identity, structured academic context, social interaction, 
 | External calls | `⏸️ Deferred` |
 | External groups | `⏸️ Deferred` |
 
-External users are seeking-only participants. Their interface keeps Feed, Media, mentor discovery, outgoing requests, and community browsing/membership. Messages, standalone groups, private mentorship chat, Achievements, mentor contribution records, personal profile posting, incoming request management, community creation, and moderation are unavailable. External profiles are labeled `External User`; the backend also rejects mentor-mode changes, achievement access, mentor interaction logging, group access, and chat access.
+External users are seeking-only participants. Their interface keeps Feed, Media, mentor discovery, outgoing requests, community browsing/membership, and Messages for accepted private mentorships. Standalone groups, Achievements, mentor contribution records, personal profile posting, incoming request management, community creation, and moderation remain unavailable. External profiles are labeled `External User`; the backend also rejects mentor-mode changes, achievement access, mentor interaction logging, and standalone group access. Private mentorship chat access requires membership in the chat and an accepted mentorship relationship.
 
 ### Administration and operations
 

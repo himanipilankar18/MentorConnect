@@ -466,8 +466,24 @@
         }
 
         @media (max-width: 600px) {
+            body {
+                overflow-y: auto;
+            }
+
+            .login-wrapper {
+                height: auto;
+                min-height: 100vh;
+            }
+
             .login-container {
-                padding: 40px 30px;
+                min-height: 100vh;
+                padding: 24px 16px;
+            }
+
+            .form-box {
+                width: min(100%, 520px);
+                margin: 0 auto;
+                padding: 22px 18px;
             }
 
             .header h2 {
@@ -480,7 +496,7 @@
     <div class="login-wrapper">
         <!-- Left Side - Form -->
         <div class="login-container">
-            <a href="http://localhost:5173/" class="back-link">
+            <a href="https://mentor-connect-murex.vercel.app/" class="back-link">
                 ← Back to Home
             </a>
 

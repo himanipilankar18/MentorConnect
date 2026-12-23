@@ -44,16 +44,36 @@ function removeConnection(userId, socketId) {
   return { isLastConnection: true };
 }
 
-async function ensureGroupMembership(groupId, userId) {
+async function ensureGroupMembership(groupId, userId, userType) {
   if (!groupId) return false;
 
   const group = await Group.findOne({
     _id: groupId,
     isActive: true,
     'members.userId': userId,
-  }).select('_id');
+  }).select('_id name');
 
-  return !!group;
+  if (!group) return false;
+
+  if (String(userType || '').toUpperCase() !== 'EXTERNAL') {
+    return true;
+  }
+
+  const groupName = typeof group.name === 'string' ? group.name : '';
+  if (!groupName.startsWith('mentorship-') && !groupName.startsWith('direct-')) {
+    return false;
+  }
+
+  return !!(await Mentorship.exists({
+    chatGroupId: groupId,
+    status: 'accepted',
+    $or: [
+      { requester: userId },
+      { recipient: userId },
+      { mentorId: userId },
+      { menteeId: userId },
+    ],
+  }));
 }
 
 async function findAcceptedMentorshipGroupForUsers(groupId, userId, targetUserId) {
@@ -84,6 +104,13 @@ async function findAcceptedMentorshipGroupForUsers(groupId, userId, targetUserId
 
   if (!mentorship) return null;
 
+  const participants = await User.find({
+    _id: { $in: [userId, targetUserId] },
+  }).select('userType').lean();
+  if (participants.some((participant) => String(participant.userType || '').toUpperCase() === 'EXTERNAL')) {
+    return null;
+  }
+
   const group = await Group.findOne({
     _id: groupId,
     isActive: true,
@@ -106,13 +133,14 @@ function setupSocketServer(io) {
       }
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id).select('_id isActive');
+      const user = await User.findById(decoded.id).select('_id isActive userType');
 
       if (!user || !user.isActive) {
         return next(new Error('Unauthorized socket user'));
       }
 
       socket.data.userId = String(user._id);
+      socket.data.userType = user.userType;
       socket.data.groupIds = new Set();
       socket.data.typingEventTimestamps = new Map();
 
@@ -146,7 +174,7 @@ function setupSocketServer(io) {
         const groupId = payload && payload.groupId ? String(payload.groupId) : '';
         if (!groupId) return;
 
-        const isMember = await ensureGroupMembership(groupId, userId);
+        const isMember = await ensureGroupMembership(groupId, userId, socket.data.userType);
         if (!isMember) return;
 
         socket.join(`group:${groupId}`);

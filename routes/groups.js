@@ -3,13 +3,16 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const Group = require('../models/Group');
+const Mentorship = require('../models/Mentorship');
 const { verifyToken } = require('../middleware/auth');
 const { apiLimiter } = require('../middleware/security');
 
 const router = express.Router();
 
 router.use(verifyToken, (req, res, next) => {
-  if (String(req.user.userType || '').toUpperCase() === 'EXTERNAL') {
+  const isExternal = String(req.user.userType || '').toUpperCase() === 'EXTERNAL';
+  const isExternalChatListRequest = req.method === 'GET' && req.path === '/my';
+  if (isExternal && !isExternalChatListRequest) {
     return res.status(403).json({
       success: false,
       message: 'External users cannot access standalone groups',
@@ -185,14 +188,37 @@ router.get('/', verifyToken, apiLimiter, async (req, res) => {
 // @access  Private
 router.get('/my', verifyToken, apiLimiter, async (req, res) => {
   try {
-    const groups = await Group.find({
+    const query = {
       isActive: true,
       hiddenFor: { $ne: req.user._id },
-      $or: [
+    };
+
+    if (String(req.user.userType || '').toUpperCase() === 'EXTERNAL') {
+      const acceptedMentorships = await Mentorship.find({
+        status: { $in: ['accepted', 'Accepted'] },
+        $or: [
+          { requester: req.user._id },
+          { recipient: req.user._id },
+          { mentorId: req.user._id },
+          { menteeId: req.user._id },
+        ],
+      }).select('chatGroupId').lean();
+
+      query._id = {
+        $in: acceptedMentorships
+          .map((mentorship) => mentorship.chatGroupId)
+          .filter(Boolean),
+      };
+      query.name = /^(mentorship-|direct-)/;
+      query['members.userId'] = req.user._id;
+    } else {
+      query.$or = [
         { 'members.userId': req.user._id },
         { creatorId: req.user._id },
-      ],
-    })
+      ];
+    }
+
+    const groups = await Group.find(query)
       .sort({ updatedAt: -1 })
       .populate('members.userId', 'name profilePicture isOnline lastActiveAt')
       .lean();

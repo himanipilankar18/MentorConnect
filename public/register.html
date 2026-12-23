@@ -645,7 +645,7 @@
             }
 
             .form-row {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
 
             .checkbox-grid {
@@ -653,9 +653,14 @@
             }
 
             .form-box {
-                max-height: calc(100vh - 56px);
+                width: 100%;
+                max-height: none;
                 padding: 20px 18px 16px;
                 border-radius: 18px;
+            }
+
+            #examMetrics {
+                grid-template-columns: minmax(0, 1fr);
             }
         }
     </style>
@@ -664,7 +669,7 @@
     <div class="register-wrapper">
         <!-- Left Side - Form -->
         <div class="register-container">
-            <a href="http://localhost:5173/" class="back-link">
+            <a href="https://mentor-connect-murex.vercel.app/" class="back-link">
                 ← Back to Home
             </a>
 
